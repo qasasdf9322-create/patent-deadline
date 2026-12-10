@@ -854,10 +854,10 @@ async function askClaude(system, messages, signal) {
   const client = new Anthropic({apiKey: apiKey(), dangerouslyAllowBrowser: true});
   let msg;
   try {
-    msg = await client.beta.messages.create({
-      model: 'claude-opus-5-5', max_tokens: 8000, system, messages,
+    // Haiku: the lowest-cost model, enough for turning a short note into case/event fields.
+    msg = await client.messages.create({
+      model: 'claude-haiku-5-5', max_tokens: 8000, system, messages,
       output_config: {effort: 'low'},
-      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
     }, {signal});
   } catch (e) {
     const code = e instanceof Anthropic.APIUserAbortError ? 'cancelled' : e instanceof Anthropic.AuthenticationError ? 'bad_key'

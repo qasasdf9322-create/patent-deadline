@@ -1,7 +1,7 @@
 // Offline support. App files: network first (so updates arrive), cache as fallback.
 // Fonts and the Firebase / Claude SDK scripts: cached copy first, refreshed in the background.
 // Data requests (Firestore, Anthropic API) are never cached here.
-const VERSION = 'dk-v2';
+const VERSION = 'dk-v3';
 const APP = ['./', './index.html', './store.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const LIBS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'www.gstatic.com', 'esm.sh'];
 
