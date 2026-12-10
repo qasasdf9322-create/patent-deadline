@@ -213,7 +213,7 @@ form.pj b{font-weight:500;overflow-wrap:anywhere}
         <div class="btns"><button type="button" id="bakBtn">백업 파일 저장</button><button type="button" id="icsBtn">휴대폰 달력에 기한 넣기</button><button type="button" id="notiBtn">알림 켜기</button></div>
         <p class="note">‘휴대폰 달력에 기한 넣기’는 진행 중인 기한과 앞으로의 일정을 .ics 파일로 만들어, 휴대폰 기본 달력 앱이 기한 전날과 당일 오전 9시에 알려 주게 합니다. 앱을 열지 않아도 울리는 가장 확실한 방법입니다. 기한이 바뀌면 다시 넣으세요(달력 앱에 따라 이전 항목이 남을 수 있습니다). ‘알림 켜기’는 이 앱을 연 날 오전 9시 이후 한 번, 7일 이내 기한을 알림으로 보여 줍니다.</p></section>
       <section><h3>PC·다른 기기와 동기화 (Firebase)</h3>
-        <p class="note">비워 두면 데이터는 이 기기에만 저장됩니다. 본인 Firebase 프로젝트의 웹 앱 설정(JSON)을 넣으면 Google 계정으로 로그인해 PC와 휴대폰이 같은 데이터를 씁니다. 만드는 방법은 함께 드린 안내서를 보세요.</p>
+        <p class="note">기본으로 이 앱 전용 Firebase에 연결되어, Google 계정으로 로그인하면 PC와 휴대폰이 같은 데이터를 씁니다. ‘연결 해제’를 누르면 이 기기에만 저장합니다.</p>
         <textarea id="fbCfg" rows="4" placeholder='{"apiKey":"…","authDomain":"…","projectId":"…","appId":"…"}' aria-label="Firebase 설정"></textarea>
         <div class="btns"><button type="button" id="fbSave">저장하고 연결</button><button type="button" class="link" id="fbOff">연결 해제</button></div></section>
       <section><h3>채팅으로 입력 (Claude API 키)</h3>
@@ -679,8 +679,12 @@ render();
 // ---- Storage: this device, or the user's Firebase project ----
 const LS = {get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} }};
 let fbPending = null;
+// This app's own Firebase project (web config is a public identifier; firestore.rules protects the data).
+const DEFAULT_FB = {apiKey: 'AIzaSyC6S2inaa9Zipf-ncTH1LC83ctQSGBNnaU', authDomain: 'patent-deadline.firebaseapp.com', projectId: 'patent-deadline',
+  storageBucket: 'patent-deadline.firebasestorage.app', messagingSenderId: '109759757923', appId: '1:109759757923:web:cfdf694401845ad954c256'};
 async function connect() {
-  const cfgText = LS.get('dk.fb');
+  const saved = LS.get('dk.fb');
+  const cfgText = saved === 'off' ? '' : saved || (location.protocol === 'https:' ? JSON.stringify(DEFAULT_FB) : '');
   $('fbCfg').value = cfgText;
   if (!cfgText) { $('stWhere').textContent = '이 기기에만 저장 중입니다. 앱을 지우거나 브라우저 데이터를 지우면 함께 지워지니, 가끔 ‘백업 파일 저장’을 해 두세요.'; return DKStore.local(); }
   let cfg; try { cfg = JSON.parse(cfgText); } catch (e) { throw new Error('Firebase 설정이 올바른 JSON이 아닙니다.'); }
@@ -731,7 +735,7 @@ $('fbSave').onclick = () => {
   if (!cfg || !cfg.apiKey || !cfg.projectId) return status('Firebase 설정을 읽지 못했습니다. apiKey와 projectId가 들어 있는 설정 전체를 붙여넣으세요.', true);
   LS.set('dk.fb', JSON.stringify(cfg)); location.reload();
 };
-$('fbOff').onclick = () => { if (!LS.get('dk.fb')) return; if (!confirm('Firebase 연결을 끊고 이 기기 저장으로 돌아갈까요? (Firebase의 데이터는 지워지지 않습니다)')) return; LS.set('dk.fb', ''); location.reload(); };
+$('fbOff').onclick = () => { if (LS.get('dk.fb') === 'off' || !$('fbCfg').value) return; if (!confirm('Firebase 동기화를 끄고 이 기기 저장으로 바꿀까요? (Firebase의 데이터는 지워지지 않습니다)')) return; LS.set('dk.fb', 'off'); location.reload(); };
 
 // ---- Import / backup ----
 function normalizeImport(obj) {
