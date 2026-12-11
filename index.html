@@ -323,6 +323,11 @@ function formHtml(x, id) {
   </form>`;
 }
 
+// On a PC, claude.ai chat/project links go straight to the Claude desktop app (claude://) instead of through the web page.
+// Phones keep the https link, which the Claude mobile app picks up itself.
+const isPC = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+const appLink = u => { if (!isPC) return ''; const m = String(u || '').match(/^https:\/\/claude\.ai\/((?:chat|project)\/[0-9a-f-]{36}(?![0-9a-f-])|code\/project\/chan_[A-Za-z0-9]+)/i); return m ? 'claude://claude.ai/' + m[1] : ''; };
+
 function rowHtml(x, isDone) {
   const n = nearest(x);
   const d = n ? diff(today, n[1]) : null;
@@ -335,7 +340,10 @@ function rowHtml(x, isDone) {
   const pend = isDone ? [] : draftedPending(x);
   const badges = pend.length ? `<div>${pend.map(k => `<span class="badge">${k === 'report' ? '보고문서 작성 완료 · 보고 대기' : '제출문서 작성 완료 · 제출 대기'}</span>`).join('')}</div>` : '';
   const ls = linksOf(x);
-  const title = ls.length ? `<a class="case" href="${esc(ls[0].url)}" target="_blank" rel="noopener" title="${esc(ls[0].label || autoLabel(ls[0].url))} 열기">${caseLabel(x)}</a>` : `<div class="case">${caseLabel(x)}</div>`;
+  const app = appLink(ls[0]?.url);
+  const title = !ls.length ? `<div class="case">${caseLabel(x)}</div>`
+    : app ? `<a class="case" href="${esc(app)}" title="${esc(ls[0].label || autoLabel(ls[0].url))} — Claude 앱에서 열기">${caseLabel(x)}</a>`
+    : `<a class="case" href="${esc(ls[0].url)}" target="_blank" rel="noopener" title="${esc(ls[0].label || autoLabel(ls[0].url))} 열기">${caseLabel(x)}</a>`;
   return `<div class="row${badges ? ' drafted' : ''}" id="r-${esc(x.id)}">${big}<div>${title}${isDone || !n ? '' : dayTag(n[1])}${badges}<div class="meta">${meta}</div>${x.memo ? `<div class="memo">${esc(x.memo)}</div>` : ''}</div><div class="dates">${dateLine('보고', x.reportDue, 'report', x)}${dateLine('제출', x.submitDue, 'submit', x)}${ext}</div>${acts}</div>`;
 }
 
