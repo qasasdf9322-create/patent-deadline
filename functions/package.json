@@ -1,0 +1,20 @@
+{
+  "name": "patent-deadline-mcp",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "serve": "firebase emulators:start --only functions,firestore,auth,hosting",
+    "deploy": "firebase deploy --only functions,hosting"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "express": "^5.3.0",
+    "firebase-admin": "^14.6.0",
+    "firebase-functions": "^7.4.0",
+    "zod": "^4.6.7"
+  }
+}
