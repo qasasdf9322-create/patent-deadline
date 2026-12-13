@@ -81,6 +81,8 @@ button.mk.dr:hover{border-color:var(--ok);color:var(--ok)}button.mk.dr.on:hover{
 .evr{display:flex;gap:12px;width:100%;text-align:left;background:none;border:0;min-height:36px;padding:4px 0;font-size:15px;color:var(--ink);border-radius:6px}
 .evr:hover{background:var(--bg)}
 .evr .evd{color:var(--acc);font-variant-numeric:tabular-nums;white-space:nowrap;min-width:10em}
+.evr.past{color:var(--mute)}.evr.past .evd{color:var(--mute)}
+.evr .evm{display:block;font-size:13px;color:var(--mute)}
 #evDlg{position:fixed;inset:0;z-index:25;background:rgb(0 0 0/.3);display:grid;place-items:center;padding:16px}
 #evDlg[hidden]{display:none}
 .evf{background:var(--bg);border-radius:14px;padding:18px;width:min(420px,100%);display:grid;gap:10px;box-shadow:0 12px 40px rgb(0 0 0/.25)}
@@ -181,7 +183,7 @@ form.pj b{font-weight:500;overflow-wrap:anywhere}
     <div class="counts"><button type="button" class="cnt s" data-f="s" aria-expanded="false"><b id="cS">0</b>제출 14일 이내</button><button type="button" class="cnt r" data-f="r" aria-expanded="false"><b id="c7">0</b>7일 이내</button><button type="button" class="cnt a" data-f="a" aria-expanded="false"><b id="c14">0</b>14일 이내</button><button type="button" class="cnt o" data-f="o" aria-expanded="false"><b id="cDr">0</b>작성 완료</button><button type="button" class="cnt" data-f="all" aria-expanded="false"><b id="cOpen">0</b>진행</button><div id="pop" hidden></div></div>
   </header>
   <div class="bar"><div class="seg" role="group" aria-label="보기"><button type="button" id="vList" aria-pressed="true">목록</button><button type="button" id="vCal" aria-pressed="false">달력</button></div>
-    <input id="q" type="search" placeholder="사건번호·고객·업무·담당 검색" aria-label="검색">
+    <input id="q" type="search" placeholder="사건번호·고객·업무·담당·일정 검색" aria-label="검색">
     <button class="pri" id="addBtn" type="button">사건 추가</button><button id="evAddBtn" type="button" data-evadd="">일정 추가</button>
   </div>
   <div id="status" class="note">불러오는 중…</div>
@@ -247,6 +249,7 @@ const TASK_WORDS = [['선행', '선행'], ['초안', '초안'], ['EESR', 'EESR']
 const taskShort = t => { const s = String(t || '').trim(); if (!s) return ''; const hit = TASK_WORDS.find(([k]) => s.toUpperCase().includes(k.toUpperCase())); return hit ? hit[1] : s.split(/[\s(·]/)[0].slice(0, 8); };
 const caseLabel = x => { const t = taskShort(x.task); return esc(x.caseNo) + (t ? ` <span class="tk">${esc(t)}</span>` : ''); };
 const keyDate = x => [x.reportDone ? null : x.reportDue, x.submitDone ? null : (x.submitDue || x.extendedDue)].filter(isYmd).sort()[0] || '9999-12-31';
+const evHit = (e, q) => !q || `${e.title || ''} ${e.memo || ''}`.toLowerCase().includes(q);
 const draftedPending = x => ['report', 'submit'].filter(k => x[k + 'Drafted'] && !x[k + 'Done']);
 const subD = x => { const s = x.submitDue || x.extendedDue; return x.status === 'done' || x.submitDone || !isYmd(s) ? Infinity : diff(today, s); };
 
@@ -373,10 +376,15 @@ function render() {
   const cal = view === 'cal';
   $('list').hidden = cal; $('cal').hidden = !cal;
   document.body.classList.toggle('calv', cal);
-  const evQ = q;
-  const upEv = events.filter(e => isYmd(e.date) && e.date >= today && diff(today, e.date) <= 14 && (!evQ || `${e.title} ${e.memo || ''}`.toLowerCase().includes(evQ))).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  // No search: upcoming 2 weeks. Searching: every matching event, whatever its date (upcoming first, then past, most recent first).
+  const evKey = e => e.date + (e.time || '');
+  const upEv = q
+    ? [...events.filter(e => isYmd(e.date) && e.date >= today && evHit(e, q)).sort((a, b) => evKey(a).localeCompare(evKey(b))),
+       ...events.filter(e => isYmd(e.date) && e.date < today && evHit(e, q)).sort((a, b) => evKey(b).localeCompare(evKey(a)))]
+    : events.filter(e => isYmd(e.date) && e.date >= today && diff(today, e.date) <= 14).sort((a, b) => evKey(a).localeCompare(evKey(b)));
   $('evList').hidden = cal || !upEv.length;
-  $('evList').innerHTML = upEv.length ? `<div class="evh">다가오는 일정 (2주)</div>` + upEv.map(e => `<button type="button" class="evr" data-ev="${esc(e.id)}"><span class="evd">${esc(short(e.date))}${e.time ? ' ' + esc(e.time) : ''}</span><span>${esc(e.title)}${dayTag(e.date)}</span></button>`).join('') : '';
+  $('evList').innerHTML = upEv.length ? `<div class="evh">${q ? `일정 검색 결과 ${upEv.length}건` : '다가오는 일정 (2주)'}</div>` + upEv.map(e => `<button type="button" class="evr${e.date < today ? ' past' : ''}" data-ev="${esc(e.id)}"><span class="evd">${esc(short(e.date))}${e.time ? ' ' + esc(e.time) : ''}</span><span>${esc(e.title)}${dayTag(e.date)}${q && e.memo ? `<span class="evm">${esc(e.memo)}</span>` : ''}</span></button>`).join('') : '';
+  if (q && !shown.length && upEv.length) $('list').innerHTML = '<div class="empty">일치하는 사건은 없고, 위 일정에서 찾았습니다.</div>';
   $('vList').setAttribute('aria-pressed', String(!cal)); $('vCal').setAttribute('aria-pressed', String(cal));
   if (cal) renderCal(hit);
   if (popF) renderPop();
@@ -486,7 +494,7 @@ function renderCal(hit) {
     return `<button type="button" class="${cls}" data-go="${esc(x.id)}" data-k="${e.k}" title="${esc(tip)}">${esc(String(x.caseNo).split(' / ')[0])}${taskShort(x.task) ? ' ' + esc(taskShort(x.task)) : ''} ${e.lab}${dr ? ' ✓' : ''}</button>`;
   };
   const q = $('q').value.trim().toLowerCase(), evBy = {};
-  for (const e of events) if (isYmd(e.date) && e.date >= start && e.date <= end && (!q || `${e.title} ${e.memo || ''}`.toLowerCase().includes(q))) (evBy[e.date] = evBy[e.date] || []).push(e);
+  for (const e of events) if (isYmd(e.date) && e.date >= start && e.date <= end && evHit(e, q)) (evBy[e.date] = evBy[e.date] || []).push(e);
   for (const k in evBy) evBy[k].sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
   const evChip = e => `<button type="button" class="ch evc" data-ev="${esc(e.id)}" title="${esc([e.title, e.time, e.memo].filter(Boolean).join(' · '))}">${e.time ? esc(e.time) + ' ' : ''}${esc(e.title)}</button>`;
   const evChips = s => (evBy[s] || []).map(evChip).join('');
@@ -618,7 +626,7 @@ function calJump() {
   const hit = x => [x.caseNo, x.client, x.task, x.assignee, x.memo, draftedPending(x).length ? '작성 완료 작성완료' : '', ...linksOf(x).map(l => l.label)].join(' ').toLowerCase().includes(q);
   const ds = [];
   for (const x of items) if (!(x.archived && !showArch) && hit(x)) for (const v of [x.reportDue, x.submitDue || x.extendedDue]) if (isYmd(v)) ds.push(v);
-  for (const e of events) if (isYmd(e.date) && `${e.title} ${e.memo || ''}`.toLowerCase().includes(q)) ds.push(e.date);
+  for (const e of events) if (isYmd(e.date) && evHit(e, q)) ds.push(e.date);
   if (!ds.length) return;
   ds.sort(); const t = kstToday();
   const pick = ds.find(d => d >= t) || ds[ds.length - 1];

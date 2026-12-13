@@ -12,11 +12,13 @@ Claude가 바꾼 내용은 앱(Firebase 동기화 모드)에 바로 반영됩니
 |---|---|
 | `list_deadlines` | 기한 목록 조회 (진행 중/완료/전체, 고객·관리번호 검색, N일 이내) |
 | `get_deadline` | 한 건 자세히 보기 |
+| `list_events` | 일정 조회·검색 (제목·메모 검색, 앞으로/지난/전체, 기간 지정) |
+| `get_event` | 일정 한 건 자세히 보기 |
 | `add_deadline` | 새 기한 등록 (같은 관리번호·같은 업무 단계의 진행 중 줄이 있으면 거절) |
 | `update_deadline` | 기한·고객·업무·메모 등 수정 |
 | `complete_deadline` | 보고 완료 / 제출 완료 / 보고문서·제출문서 작성 완료, 또는 그 취소 |
 
-삭제와 일정(events) 편집은 넣지 않았습니다. 삭제는 앱에서 직접 하세요.
+삭제와 일정(events) 추가·수정·삭제는 넣지 않았습니다(일정은 조회만 됩니다). 삭제와 일정 편집은 앱에서 직접 하세요.
 
 ## 보안 구조
 
@@ -86,5 +88,5 @@ firebase deploy --only functions,hosting
 
 ## 고칠 때 (개발자용)
 
-- 코드: `functions/src/` — `deadlines.js`(장부 규칙, 앱의 `finish()`와 동일), `mcp.js`(도구), `oauth.js`(인증), `app.js`(라우팅)
+- 코드: `functions/src/` — `deadlines.js`(장부 규칙, 앱의 `finish()`와 동일), `events.js`(일정 조회), `mcp.js`(도구), `oauth.js`(인증), `app.js`(라우팅)
 - 로컬 시험: `functions/.env.local`에 `ALLOWED_EMAIL=…`, `PUBLIC_URL=http://127.0.0.1:5000`을 넣고 `firebase emulators:start`

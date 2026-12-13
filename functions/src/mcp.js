@@ -1,7 +1,9 @@
-// MCP tools: look up, add, change and complete deadlines in the user's own ledger.
+// MCP tools: look up, add, change and complete deadlines in the user's own ledger,
+// and look up (read-only) plain schedule items (일정).
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {z} from 'zod';
 import {deadlineStore, UserError} from './deadlines.js';
+import {eventStore} from './events.js';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable();
 
@@ -19,7 +21,8 @@ const fieldShape = {
 const RULES = `「특허 기한 관리」 장부입니다. 한 줄 = 사건 관리번호 + 업무 단계 하나이며, 같은 관리번호라도 업무 단계가 다르면 별개 줄입니다.
 날짜는 모두 한국시간 기준 YYYY-MM-DD입니다. 연도 없는 날짜는 오늘 이후 가장 가까운 날짜로 해석하되, 모호하면 사용자에게 먼저 묻고 추측해서 쓰지 마세요.
 관리번호 접두어 관행: CIP=삼성SDI, HHP=한화솔루션, KEP=한국전력. '/KR'로 끝나면 인커밍 건입니다.
-수정·완료 처리 전에 list_deadlines로 정확한 id를 확인하고, 같은 관리번호의 진행 중 줄이 여럿이면 어느 업무 단계인지 사용자에게 확인하세요.`;
+수정·완료 처리 전에 list_deadlines로 정확한 id를 확인하고, 같은 관리번호의 진행 중 줄이 여럿이면 어느 업무 단계인지 사용자에게 확인하세요.
+기한이 아닌 일정(미팅·상담·송년회 등)은 별도 목록이며 list_events로 조회만 할 수 있습니다. 특정 날짜·기간에 무엇이 있는지 묻거나 이름으로 찾을 때는 list_deadlines와 list_events를 함께 확인하세요.`;
 
 function result(obj) {
   return {content: [{type: 'text', text: JSON.stringify(obj, null, 2)}]};
@@ -37,7 +40,8 @@ async function run(fn) {
 
 export function buildMcpServer(db, uid) {
   const store = deadlineStore(db, uid);
-  const server = new McpServer({name: 'patent-deadline', version: '1.0.0'}, {instructions: RULES});
+  const evStore = eventStore(db, uid);
+  const server = new McpServer({name: 'patent-deadline', version: '1.1.0'}, {instructions: RULES});
 
   server.registerTool('list_deadlines', {
     title: '기한 목록 조회',
@@ -63,6 +67,28 @@ export function buildMcpServer(db, uid) {
     inputSchema: {id: z.string().describe('list_deadlines가 돌려준 id')},
     annotations: {readOnlyHint: true, openWorldHint: false},
   }, a => run(() => store.get(a.id)));
+
+  server.registerTool('list_events', {
+    title: '일정 조회·검색',
+    description: '기한이 아닌 일정(미팅·상담·송년회 등)을 조회하거나 검색합니다. 기본은 오늘 이후 일정을 가까운 순으로 돌려줍니다. '
+      + 'when=past면 지난 일정을 최근 순으로, all이면 전체를 날짜 순으로 돌려줍니다. from/to를 주면 그 기간만 보고, 이때 when을 안 주면 all로 봅니다. '
+      + '각 일정의 dday·daysLeft는 오늘 기준입니다. 일정 추가·수정·삭제는 앱에서 하세요.',
+    inputSchema: {
+      query: z.string().optional().describe('일정 제목·메모에서 찾을 글자'),
+      from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('이 날짜부터 (YYYY-MM-DD, 포함)'),
+      to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('이 날짜까지 (YYYY-MM-DD, 포함)'),
+      when: z.enum(['upcoming', 'past', 'all']).optional().describe('upcoming=오늘 이후(기본), past=지난 일정, all=전체'),
+      limit: z.number().int().min(1).max(500).optional().describe('최대 개수 (기본 100)'),
+    },
+    annotations: {readOnlyHint: true, openWorldHint: false},
+  }, a => run(() => evStore.list({query: a.query, from: a.from, to: a.to, when: a.when, limit: a.limit})));
+
+  server.registerTool('get_event', {
+    title: '일정 한 건 조회',
+    description: 'id로 일정 한 건을 자세히 봅니다.',
+    inputSchema: {id: z.string().describe('list_events가 돌려준 id')},
+    annotations: {readOnlyHint: true, openWorldHint: false},
+  }, a => run(() => evStore.get(a.id)));
 
   server.registerTool('add_deadline', {
     title: '기한 등록',
