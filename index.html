@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>특허 기한</title>
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest?v=6">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#16181d">
@@ -12,12 +12,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="특허 기한">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<!-- Font loads without blocking the first paint: a slow or blocked Google Fonts never leaves a blank window. -->
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* Same ledger as the Claude artifact 「특허 기한 관리」: white paper, ink #16181d, seal red ≤7 days, amber ≤14; IBM Plex Sans KR. */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121316);--ink:light-dark(#16181d,#e9eaee);--mute:light-dark(#6b7079,#9aa0aa);--rule:light-dark(#e4e5e8,#2a2c32);--soft:light-dark(#f5f6f7,#1b1d21);--red:light-dark(#c8102e,#ff5b6e);--amb:light-dark(#d9730d,#ffa24a);--acc:light-dark(#1d3fbf,#8aa2ff);--ok:light-dark(#0b7a4b,#4fd39a);--okbg:light-dark(#eef8f2,#14231b)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
 .wrap{max-width:1040px;margin:0 auto;padding:max(clamp(20px,3.5vw,44px),env(safe-area-inset-top)) max(4vw,16px,env(safe-area-inset-right)) calc(110px + env(safe-area-inset-bottom)) max(4vw,16px,env(safe-area-inset-left))}
 header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;border-bottom:2px solid var(--ink);padding-bottom:14px}
 h1{font-size:clamp(26px,4vw,34px);line-height:1.05;margin:0;font-weight:700}
@@ -232,7 +233,7 @@ form.pj b{font-weight:500;overflow-wrap:anywhere}
   <div id="chatLog" class="chlog" aria-live="polite"><p class="note">예: “CIP261900 초안 보고기한 1/20”, “AJE26068 작성 완료”, “12/19 18:30 송년회”, “KEP26008 제출기한 3/18로 변경”, “이번 주 기한 뭐 있어?” — 반영된 내용은 ‘되돌리기’로 취소할 수 있습니다.</p></div>
   <form id="chatForm" class="chf"><textarea id="chatIn" rows="2" placeholder="사건과 기한을 적어 주세요" aria-label="메시지"></textarea><button class="pri" type="submit" id="chatSend">보내기</button><button type="button" id="chatStop" hidden>중지</button></form>
 </section>
-<script src="store.js"></script>
+<script src="store.js?v=6"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -698,7 +699,17 @@ let fbPending = null;
 // This app's own Firebase project (web config is a public identifier; firestore.rules protects the data).
 const DEFAULT_FB = {apiKey: 'AIzaSyC6S2inaa9Zipf-ncTH1LC83ctQSGBNnaU', authDomain: 'patent-deadline.firebaseapp.com', projectId: 'patent-deadline',
   storageBucket: 'patent-deadline.firebasestorage.app', messagingSenderId: '109759757923', appId: '1:109759757923:web:cfdf694401845ad954c256'};
+// GitHub Pages has served store.js as an empty file after a deploy (2026-12-14). If DKStore is missing,
+// fetch store.js again under a fresh address (skips the bad cached copy); only then give up with a clear message.
+async function ensureStore() {
+  for (let i = 0; i < 3 && !window.DKStore; i++) {
+    await new Promise(ok => { const s = document.createElement('script'); s.src = `store.js?v=6&r=${Date.now()}-${i}`; s.onload = s.onerror = () => ok(); document.head.append(s); });
+    if (!window.DKStore) await new Promise(r => setTimeout(r, 800));
+  }
+  if (!window.DKStore) throw new Error('앱 파일(store.js)을 받지 못했습니다. 잠시 후 앱을 다시 열어 주세요.');
+}
 async function connect() {
+  await ensureStore();
   const saved = LS.get('dk.fb');
   const cfgText = saved === 'off' ? '' : saved || (location.protocol === 'https:' ? JSON.stringify(DEFAULT_FB) : '');
   $('fbCfg').value = cfgText;
